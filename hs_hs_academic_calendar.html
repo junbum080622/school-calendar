@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>형석고등학교 학사일정</title>
+  <meta name="description" content="형석고등학교 학사일정을 월간 달력과 일정 목록으로 보여주는 페이지" />
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: rgba(15, 23, 42, 0.85);
+      --panel-2: rgba(30, 41, 59, 0.82);
+      --line: rgba(255,255,255,0.08);
+      --text: #e5eefc;
+      --muted: #9fb0cc;
+      --accent: #8b5cf6;
+      --accent-2: #22c55e;
+      --danger: #ef4444;
+      --shadow: 0 20px 50px rgba(0,0,0,.28);
+      --radius: 22px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: "Noto Sans KR", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(139,92,246,.28), transparent 30%),
+        radial-gradient(circle at bottom right, rgba(34,197,94,.18), transparent 25%),
+        linear-gradient(180deg, #0b1220, #111827 58%, #0f172a);
+      min-height: 100vh;
+    }
+    .wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 28px 18px 40px;
+    }
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 20px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(28px, 4vw, 42px);
+      letter-spacing: -0.04em;
+    }
+    .hero p {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+    .chip-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+    .chip {
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,.04);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: var(--radius);
+    }
+    .topbar {
+      display: grid;
+      grid-template-columns: 1fr auto auto auto;
+      gap: 12px;
+      padding: 16px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .navbtn, .select, .search {
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,.05);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 14px;
+    }
+    .navbtn {
+      cursor: pointer;
+      min-width: 48px;
+      font-weight: 700;
+    }
+    .search {
+      width: 100%;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.75fr) minmax(310px, .95fr);
+      gap: 16px;
+    }
+    .calendar-card {
+      padding: 18px;
+    }
+    .month-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .month-title {
+      font-size: clamp(24px, 3vw, 34px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    .month-sub {
+      color: var(--muted);
+      font-size: 14px;
+      margin-top: 4px;
+    }
+    .legend {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .dow {
+      padding: 10px 6px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .day {
+      min-height: 132px;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.03));
+      padding: 12px;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform .18s ease, border-color .18s ease, background .18s ease;
+    }
+    .day:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255,255,255,.18);
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.04));
+    }
+    .day.muted {
+      opacity: .35;
+    }
+    .day.today {
+      outline: 2px solid rgba(139,92,246,.85);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.06);
+    }
+    .day.selected {
+      border-color: rgba(34,197,94,.9);
+      box-shadow: 0 0 0 1px rgba(34,197,94,.22) inset;
+    }
+    .day.no-events {
+      background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.015));
+    }
+    .day-num {
+      font-weight: 800;
+      font-size: 15px;
+      margin-bottom: 10px;
+    }
+    .holiday .day-num, .holiday .event-pill {
+      color: #fecaca;
+    }
+    .event-pill {
+      display: block;
+      font-size: 12px;
+      line-height: 1.25;
+      border-radius: 10px;
+      padding: 6px 8px;
+      background: rgba(139,92,246,.14);
+      border: 1px solid rgba(139,92,246,.22);
+      margin-top: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .more {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .sidebar {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .side-title {
+      font-size: 18px;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+    .selected-date {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    .selected-sub {
+      color: var(--muted);
+      margin-top: 6px;
+      font-size: 14px;
+    }
+    .event-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 540px;
+      overflow: auto;
+      padding-right: 6px;
+    }
+    .event-item {
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,.04);
+      border-radius: 16px;
+      padding: 14px;
+    }
+    .event-item .title {
+      font-weight: 800;
+      margin-bottom: 6px;
+      line-height: 1.35;
+    }
+    .event-item .desc {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+    .mini-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .stat {
+      padding: 14px;
+      border-radius: 16px;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+    }
+    .stat .k {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .stat .v {
+      font-size: 22px;
+      font-weight: 800;
+    }
+    .empty {
+      color: var(--muted);
+      font-size: 14px;
+      padding: 24px 10px;
+      text-align: center;
+      border: 1px dashed var(--line);
+      border-radius: 16px;
+    }
+    .footer-note {
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: right;
+    }
+    @media (max-width: 980px) {
+      .topbar {
+        grid-template-columns: 1fr 1fr;
+      }
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 720px) {
+      .wrap { padding: 18px 12px 28px; }
+      .calendar-card, .sidebar { padding: 14px; }
+      .grid { gap: 6px; }
+      .day { min-height: 100px; padding: 10px; border-radius: 14px; }
+      .event-pill { font-size: 11px; padding: 5px 6px; }
+      .topbar { grid-template-columns: 1fr; }
+      .mini-stats { grid-template-columns: 1fr 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <div>
+        <h1>형석고등학교 학사일정</h1>
+        <p>학교 홈페이지에 바로 연결해서 쓰기 좋은 단독 일정 페이지입니다. 월간 달력과 날짜별 행사 목록을 한 화면에서 볼 수 있습니다.</p>
+        <div class="chip-row">
+          <span class="chip">총 <strong id="totalCount">0</strong>개 일정</span>
+          <span class="chip">연도 <strong>2025, 2026, 2027</strong></span>
+          <span class="chip">CSV 기반 자동 렌더링</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel topbar">
+      <input id="searchInput" class="search" type="search" placeholder="행사명 검색 예: 중간고사, 개학, 방학식" />
+      <button class="navbtn" id="prevBtn" aria-label="이전 달">←</button>
+      <button class="navbtn" id="todayBtn">오늘</button>
+      <select id="monthSelect" class="select" aria-label="월 선택"></select>
+    </section>
+
+    <section class="layout">
+      <div class="panel calendar-card">
+        <div class="month-head">
+          <div>
+            <div class="month-title" id="monthTitle"></div>
+            <div class="month-sub" id="monthSub"></div>
+          </div>
+          <div class="legend">
+            <span><span class="dot" style="background:#8b5cf6"></span>일정 있음</span>
+            <span><span class="dot" style="background:#22c55e"></span>선택한 날짜</span>
+            <span><span class="dot" style="background:#ef4444"></span>공휴일/휴업일</span>
+          </div>
+        </div>
+
+        <div class="grid" id="calendarGrid"></div>
+        <div class="footer-note">팁: 날짜 칸을 누르면 오른쪽에 그날 일정이 자세히 표시됩니다.</div>
+      </div>
+
+      <aside class="panel sidebar">
+        <div>
+          <div class="side-title">선택한 날짜</div>
+          <div class="selected-date" id="selectedDateText">날짜를 선택하세요</div>
+          <div class="selected-sub" id="selectedSub">해당 날짜의 학사일정을 자세히 볼 수 있습니다.</div>
+        </div>
+
+        <div class="mini-stats">
+          <div class="stat">
+            <div class="k">이번 달 일정</div>
+            <div class="v" id="monthEventCount">0</div>
+          </div>
+          <div class="stat">
+            <div class="k">선택 날짜</div>
+            <div class="v" id="selectedCount">0</div>
+          </div>
+          <div class="stat">
+            <div class="k">전체 일정</div>
+            <div class="v" id="allCount">0</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="side-title">일정 목록</div>
+          <div class="event-list" id="eventList"></div>
+        </div>
+      </aside>
+    </section>
+  </div>
+
+  <script>
+    const EVENTS = [{"date": "2025-03-01", "title": "3·1절", "desc": ""}, {"date": "2025-03-03", "title": "대체공휴일", "desc": ""}, {"date": "2025-03-08", "title": "토요휴업일", "desc": ""}, {"date": "2025-03-12", "title": "개교기념일", "desc": "개교기념일"}, {"date": "2025-03-15", "title": "토요휴업일", "desc": ""}, {"date": "2025-03-22", "title": "토요휴업일", "desc": ""}, {"date": "2025-03-29", "title": "토요휴업일", "desc": ""}, {"date": "2025-04-05", "title": "토요휴업일", "desc": ""}, {"date": "2025-04-12", "title": "토요휴업일", "desc": ""}, {"date": "2025-04-19", "title": "토요휴업일", "desc": ""}, {"date": "2025-04-26", "title": "토요휴업일", "desc": ""}, {"date": "2025-05-03", "title": "토요휴업일", "desc": ""}, {"date": "2025-05-05", "title": "어린이날", "desc": ""}, {"date": "2025-05-06", "title": "대체공휴일", "desc": ""}, {"date": "2025-05-10", "title": "토요휴업일", "desc": ""}, {"date": "2025-05-15", "title": "체육대회", "desc": ""}, {"date": "2025-05-17", "title": "토요휴업일", "desc": ""}, {"date": "2025-05-24", "title": "토요휴업일", "desc": ""}, {"date": "2025-05-31", "title": "토요휴업일", "desc": ""}, {"date": "2025-06-03", "title": "대통령선거", "desc": "대통령선거"}, {"date": "2025-06-06", "title": "현충일", "desc": ""}, {"date": "2025-06-07", "title": "토요휴업일", "desc": ""}, {"date": "2025-06-14", "title": "토요휴업일", "desc": ""}, {"date": "2025-06-21", "title": "토요휴업일", "desc": ""}, {"date": "2025-06-28", "title": "토요휴업일", "desc": ""}, {"date": "2025-07-05", "title": "토요휴업일", "desc": ""}, {"date": "2025-07-12", "title": "토요휴업일", "desc": ""}, {"date": "2025-07-19", "title": "토요휴업일", "desc": ""}, {"date": "2025-07-22", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-07-23", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-07-24", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-07-25", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-07-26", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-07-26", "title": "토요휴업일", "desc": ""}, {"date": "2025-07-27", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-07-28", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-07-29", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-07-30", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-07-31", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-01", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-02", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-02", "title": "토요휴업일", "desc": ""}, {"date": "2025-08-03", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-04", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-05", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-06", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-07", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-08", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-09", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-09", "title": "토요휴업일", "desc": ""}, {"date": "2025-08-10", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-11", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-12", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-13", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-14", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-15", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-15", "title": "광복절", "desc": ""}, {"date": "2025-08-16", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-16", "title": "토요휴업일", "desc": ""}, {"date": "2025-08-17", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-18", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-19", "title": "여름방학", "desc": "여름방학"}, {"date": "2025-08-23", "title": "토요휴업일", "desc": ""}, {"date": "2025-08-30", "title": "토요휴업일", "desc": ""}, {"date": "2025-09-06", "title": "토요휴업일", "desc": ""}, {"date": "2025-09-13", "title": "토요휴업일", "desc": ""}, {"date": "2025-09-20", "title": "토요휴업일", "desc": ""}, {"date": "2025-09-27", "title": "토요휴업일", "desc": ""}, {"date": "2025-10-03", "title": "개천절", "desc": ""}, {"date": "2025-10-04", "title": "토요휴업일", "desc": ""}, {"date": "2025-10-05", "title": "추석", "desc": ""}, {"date": "2025-10-06", "title": "추석", "desc": ""}, {"date": "2025-10-07", "title": "추석", "desc": ""}, {"date": "2025-10-08", "title": "대체공휴일", "desc": ""}, {"date": "2025-10-09", "title": "한글날", "desc": ""}, {"date": "2025-10-10", "title": "재량휴업일", "desc": ""}, {"date": "2025-10-11", "title": "토요휴업일", "desc": ""}, {"date": "2025-10-18", "title": "토요휴업일", "desc": ""}, {"date": "2025-10-25", "title": "토요휴업일", "desc": ""}, {"date": "2025-11-01", "title": "토요휴업일", "desc": ""}, {"date": "2025-11-08", "title": "토요휴업일", "desc": ""}, {"date": "2025-11-13", "title": "재량휴업일(1,2y)", "desc": "대학수학능력시험"}, {"date": "2025-11-13", "title": "3y대입수능", "desc": "수능"}, {"date": "2025-11-15", "title": "토요휴업일", "desc": ""}, {"date": "2025-11-22", "title": "토요휴업일", "desc": ""}, {"date": "2025-11-27", "title": "3y 노동인권교육", "desc": ""}, {"date": "2025-11-29", "title": "토요휴업일", "desc": ""}, {"date": "2025-12-06", "title": "토요휴업일", "desc": ""}, {"date": "2025-12-13", "title": "토요휴업일", "desc": ""}, {"date": "2025-12-20", "title": "토요휴업일", "desc": ""}, {"date": "2025-12-25", "title": "성탄절", "desc": ""}, {"date": "2025-12-27", "title": "토요휴업일", "desc": ""}, {"date": "2026-01-01", "title": "신정", "desc": ""}, {"date": "2026-01-03", "title": "토요휴업일", "desc": ""}, {"date": "2026-01-09", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-10", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-10", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-10", "title": "토요휴업일", "desc": ""}, {"date": "2026-01-11", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-11", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-12", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-12", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-13", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-13", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-14", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-14", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-15", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-15", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-16", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-16", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-17", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-17", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-17", "title": "토요휴업일", "desc": ""}, {"date": "2026-01-18", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-18", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-19", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-19", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-20", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-20", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-21", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-21", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-22", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-22", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-23", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-23", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-24", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-24", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-24", "title": "토요휴업일", "desc": ""}, {"date": "2026-01-25", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-25", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-26", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-26", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-27", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-27", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-28", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-28", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-29", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-29", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-30", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-01-30", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-31", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-01-31", "title": "토요휴업일", "desc": ""}, {"date": "2026-01-31", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-02-01", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-02-01", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-02", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-02-02", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-03", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-02-03", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-04", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-02-04", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-05", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-02-05", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-06", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-02-06", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-07", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-02-07", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-07", "title": "토요휴업일", "desc": ""}, {"date": "2026-02-08", "title": "겨울방학", "desc": "1,2Y 겨울방학"}, {"date": "2026-02-08", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-09", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-10", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-11", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-11", "title": "봄방학", "desc": "1,2Y 봄방학"}, {"date": "2026-02-12", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-12", "title": "봄방학", "desc": "1,2Y 봄방학"}, {"date": "2026-02-13", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-13", "title": "봄방학", "desc": "1,2Y 봄방학"}, {"date": "2026-02-14", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-14", "title": "봄방학", "desc": "1,2Y 봄방학"}, {"date": "2026-02-14", "title": "토요휴업일", "desc": ""}, {"date": "2026-02-15", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-15", "title": "봄방학", "desc": "1,2Y 봄방학"}, {"date": "2026-02-16", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-16", "title": "봄방학", "desc": "1,2Y 봄방학"}, {"date": "2026-02-16", "title": "설날", "desc": ""}, {"date": "2026-02-17", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-17", "title": "봄방학", "desc": "1,2Y 봄방학"}, {"date": "2026-02-17", "title": "설날", "desc": ""}, {"date": "2026-02-18", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-18", "title": "봄방학", "desc": "1,2Y 봄방학"}, {"date": "2026-02-18", "title": "설날", "desc": ""}, {"date": "2026-02-19", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-19", "title": "봄방학", "desc": "1,2Y 봄방학"}, {"date": "2026-02-20", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-20", "title": "봄방학", "desc": "1,2Y 봄방학"}, {"date": "2026-02-21", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-21", "title": "봄방학", "desc": "1,2Y 봄방학"}, {"date": "2026-02-21", "title": "토요휴업일", "desc": ""}, {"date": "2026-02-22", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-22", "title": "봄방학", "desc": "1,2Y 봄방학"}, {"date": "2026-02-23", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-23", "title": "봄방학", "desc": "1,2Y 봄방학"}, {"date": "2026-02-24", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-24", "title": "봄방학", "desc": "1,2Y 봄방학"}, {"date": "2026-02-25", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-25", "title": "봄방학", "desc": "1,2Y 봄방학"}, {"date": "2026-02-26", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-26", "title": "봄방학", "desc": "1,2Y 봄방학"}, {"date": "2026-02-27", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-27", "title": "봄방학", "desc": "1,2Y 봄방학"}, {"date": "2026-02-28", "title": "졸업", "desc": "3Y 졸업"}, {"date": "2026-02-28", "title": "봄방학", "desc": "1,2Y 봄방학"}, {"date": "2026-02-28", "title": "토요휴업일", "desc": ""}, {"date": "2026-03-01", "title": "3·1절", "desc": ""}, {"date": "2026-03-02", "title": "대체공휴일", "desc": ""}, {"date": "2026-03-07", "title": "토요휴업일", "desc": ""}, {"date": "2026-03-12", "title": "개교기념일", "desc": "개교기념일"}, {"date": "2026-03-14", "title": "토요휴업일", "desc": ""}, {"date": "2026-03-21", "title": "토요휴업일", "desc": ""}, {"date": "2026-03-28", "title": "토요휴업일", "desc": ""}, {"date": "2026-04-04", "title": "토요휴업일", "desc": ""}, {"date": "2026-04-11", "title": "토요휴업일", "desc": ""}, {"date": "2026-04-18", "title": "토요휴업일", "desc": ""}, {"date": "2026-04-25", "title": "토요휴업일", "desc": ""}, {"date": "2026-05-02", "title": "토요휴업일", "desc": ""}, {"date": "2026-05-04", "title": "재량휴업일", "desc": "재량휴업"}, {"date": "2026-05-05", "title": "어린이날", "desc": ""}, {"date": "2026-05-09", "title": "토요휴업일", "desc": ""}, {"date": "2026-05-16", "title": "토요휴업일", "desc": ""}, {"date": "2026-05-23", "title": "토요휴업일", "desc": ""}, {"date": "2026-05-24", "title": "석가탄신일", "desc": ""}, {"date": "2026-05-25", "title": "대체공휴일", "desc": ""}, {"date": "2026-05-30", "title": "토요휴업일", "desc": ""}, {"date": "2026-06-03", "title": "지방선거", "desc": "26 지방선거"}, {"date": "2026-06-06", "title": "현충일", "desc": ""}, {"date": "2026-06-13", "title": "토요휴업일", "desc": ""}, {"date": "2026-06-20", "title": "토요휴업일", "desc": ""}, {"date": "2026-06-27", "title": "토요휴업일", "desc": ""}, {"date": "2026-07-04", "title": "토요휴업일", "desc": ""}, {"date": "2026-07-11", "title": "토요휴업일", "desc": ""}, {"date": "2026-07-17", "title": "제헌절", "desc": ""}, {"date": "2026-07-18", "title": "토요휴업일", "desc": ""}, {"date": "2026-07-23", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-07-24", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-07-25", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-07-25", "title": "토요휴업일", "desc": ""}, {"date": "2026-07-26", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-07-27", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-07-28", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-07-29", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-07-30", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-07-31", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-08-01", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-08-01", "title": "토요휴업일", "desc": ""}, {"date": "2026-08-02", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-08-03", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-08-04", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-08-05", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-08-06", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-08-07", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-08-08", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-08-08", "title": "토요휴업일", "desc": ""}, {"date": "2026-08-09", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-08-10", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-08-11", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-08-12", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-08-13", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-08-14", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-08-15", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-08-15", "title": "광복절", "desc": ""}, {"date": "2026-08-16", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-08-17", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-08-17", "title": "대체공휴일", "desc": ""}, {"date": "2026-08-18", "title": "여름방학", "desc": "여름방학"}, {"date": "2026-08-22", "title": "토요휴업일", "desc": ""}, {"date": "2026-08-29", "title": "토요휴업일", "desc": ""}, {"date": "2026-09-05", "title": "토요휴업일", "desc": ""}, {"date": "2026-09-12", "title": "토요휴업일", "desc": ""}, {"date": "2026-09-19", "title": "토요휴업일", "desc": ""}, {"date": "2026-09-24", "title": "추석연휴", "desc": "연휴"}, {"date": "2026-09-25", "title": "추석", "desc": ""}, {"date": "2026-09-26", "title": "토요휴업일", "desc": ""}, {"date": "2026-10-03", "title": "개천절", "desc": ""}, {"date": "2026-10-05", "title": "대체공휴일", "desc": ""}, {"date": "2026-10-09", "title": "한글날", "desc": ""}, {"date": "2026-10-10", "title": "토요휴업일", "desc": ""}, {"date": "2026-10-17", "title": "토요휴업일", "desc": ""}, {"date": "2026-10-24", "title": "토요휴업일", "desc": ""}, {"date": "2026-10-31", "title": "토요휴업일", "desc": ""}, {"date": "2026-11-07", "title": "토요휴업일", "desc": ""}, {"date": "2026-11-14", "title": "토요휴업일", "desc": ""}, {"date": "2026-11-19", "title": "대학수학능력시험  1y,2y 임시휴업", "desc": ""}, {"date": "2026-11-21", "title": "토요휴업일", "desc": ""}, {"date": "2026-11-28", "title": "토요휴업일", "desc": ""}, {"date": "2026-12-05", "title": "토요휴업일", "desc": ""}, {"date": "2026-12-12", "title": "토요휴업일", "desc": ""}, {"date": "2026-12-19", "title": "토요휴업일", "desc": ""}, {"date": "2026-12-25", "title": "성탄절", "desc": ""}, {"date": "2026-12-26", "title": "토요휴업일", "desc": ""}, {"date": "2027-01-01", "title": "신정", "desc": ""}, {"date": "2027-01-02", "title": "토요휴업일", "desc": ""}, {"date": "2027-01-06", "title": "겨울방학", "desc": ""}, {"date": "2027-01-07", "title": "겨울방학", "desc": ""}, {"date": "2027-01-07", "title": "졸업", "desc": ""}, {"date": "2027-01-08", "title": "겨울방학", "desc": ""}, {"date": "2027-01-08", "title": "졸업", "desc": ""}, {"date": "2027-01-09", "title": "겨울방학", "desc": ""}, {"date": "2027-01-09", "title": "졸업", "desc": ""}, {"date": "2027-01-09", "title": "토요휴업일", "desc": ""}, {"date": "2027-01-10", "title": "겨울방학", "desc": ""}, {"date": "2027-01-10", "title": "졸업", "desc": ""}, {"date": "2027-01-11", "title": "겨울방학", "desc": ""}, {"date": "2027-01-11", "title": "졸업", "desc": ""}, {"date": "2027-01-12", "title": "겨울방학", "desc": ""}, {"date": "2027-01-12", "title": "졸업", "desc": ""}, {"date": "2027-01-13", "title": "겨울방학", "desc": ""}, {"date": "2027-01-13", "title": "졸업", "desc": ""}, {"date": "2027-01-14", "title": "겨울방학", "desc": ""}, {"date": "2027-01-14", "title": "졸업", "desc": ""}, {"date": "2027-01-15", "title": "겨울방학", "desc": ""}, {"date": "2027-01-15", "title": "졸업", "desc": ""}, {"date": "2027-01-16", "title": "겨울방학", "desc": ""}, {"date": "2027-01-16", "title": "졸업", "desc": ""}, {"date": "2027-01-16", "title": "토요휴업일", "desc": ""}, {"date": "2027-01-17", "title": "겨울방학", "desc": ""}, {"date": "2027-01-17", "title": "졸업", "desc": ""}, {"date": "2027-01-18", "title": "겨울방학", "desc": ""}, {"date": "2027-01-18", "title": "졸업", "desc": ""}, {"date": "2027-01-19", "title": "겨울방학", "desc": ""}, {"date": "2027-01-19", "title": "졸업", "desc": ""}, {"date": "2027-01-20", "title": "겨울방학", "desc": ""}, {"date": "2027-01-20", "title": "졸업", "desc": ""}, {"date": "2027-01-21", "title": "겨울방학", "desc": ""}, {"date": "2027-01-21", "title": "졸업", "desc": ""}, {"date": "2027-01-22", "title": "겨울방학", "desc": ""}, {"date": "2027-01-22", "title": "졸업", "desc": ""}, {"date": "2027-01-23", "title": "겨울방학", "desc": ""}, {"date": "2027-01-23", "title": "졸업", "desc": ""}, {"date": "2027-01-23", "title": "토요휴업일", "desc": ""}, {"date": "2027-01-24", "title": "겨울방학", "desc": ""}, {"date": "2027-01-24", "title": "졸업", "desc": ""}, {"date": "2027-01-25", "title": "겨울방학", "desc": ""}, {"date": "2027-01-25", "title": "졸업", "desc": ""}, {"date": "2027-01-26", "title": "겨울방학", "desc": ""}, {"date": "2027-01-26", "title": "졸업", "desc": ""}, {"date": "2027-01-27", "title": "겨울방학", "desc": ""}, {"date": "2027-01-27", "title": "졸업", "desc": ""}, {"date": "2027-01-28", "title": "겨울방학", "desc": ""}, {"date": "2027-01-28", "title": "졸업", "desc": ""}, {"date": "2027-01-29", "title": "겨울방학", "desc": ""}, {"date": "2027-01-29", "title": "졸업", "desc": ""}, {"date": "2027-01-30", "title": "겨울방학", "desc": ""}, {"date": "2027-01-30", "title": "졸업", "desc": ""}, {"date": "2027-01-30", "title": "토요휴업일", "desc": ""}, {"date": "2027-01-31", "title": "겨울방학", "desc": ""}, {"date": "2027-01-31", "title": "졸업", "desc": ""}, {"date": "2027-02-01", "title": "겨울방학", "desc": ""}, {"date": "2027-02-01", "title": "졸업", "desc": ""}, {"date": "2027-02-02", "title": "겨울방학", "desc": ""}, {"date": "2027-02-02", "title": "졸업", "desc": ""}, {"date": "2027-02-03", "title": "겨울방학", "desc": ""}, {"date": "2027-02-03", "title": "졸업", "desc": ""}, {"date": "2027-02-04", "title": "겨울방학", "desc": ""}, {"date": "2027-02-04", "title": "졸업", "desc": ""}, {"date": "2027-02-05", "title": "겨울방학", "desc": ""}, {"date": "2027-02-05", "title": "졸업", "desc": ""}, {"date": "2027-02-06", "title": "겨울방학", "desc": ""}, {"date": "2027-02-06", "title": "졸업", "desc": ""}, {"date": "2027-02-06", "title": "토요휴업일", "desc": ""}, {"date": "2027-02-07", "title": "겨울방학", "desc": ""}, {"date": "2027-02-07", "title": "졸업", "desc": ""}, {"date": "2027-02-07", "title": "설날", "desc": ""}, {"date": "2027-02-08", "title": "겨울방학", "desc": ""}, {"date": "2027-02-08", "title": "졸업", "desc": ""}, {"date": "2027-02-09", "title": "겨울방학", "desc": ""}, {"date": "2027-02-09", "title": "졸업", "desc": ""}, {"date": "2027-02-10", "title": "겨울방학", "desc": ""}, {"date": "2027-02-10", "title": "졸업", "desc": ""}, {"date": "2027-02-11", "title": "졸업", "desc": ""}, {"date": "2027-02-12", "title": "졸업", "desc": ""}, {"date": "2027-02-13", "title": "졸업", "desc": ""}, {"date": "2027-02-13", "title": "토요휴업일", "desc": ""}, {"date": "2027-02-14", "title": "졸업", "desc": ""}, {"date": "2027-02-15", "title": "졸업", "desc": ""}, {"date": "2027-02-15", "title": "학년말 휴업", "desc": ""}, {"date": "2027-02-16", "title": "졸업", "desc": ""}, {"date": "2027-02-16", "title": "학년말 휴업", "desc": ""}, {"date": "2027-02-17", "title": "졸업", "desc": ""}, {"date": "2027-02-17", "title": "학년말 휴업", "desc": ""}, {"date": "2027-02-18", "title": "졸업", "desc": ""}, {"date": "2027-02-18", "title": "학년말 휴업", "desc": ""}, {"date": "2027-02-19", "title": "졸업", "desc": ""}, {"date": "2027-02-19", "title": "학년말 휴업", "desc": ""}, {"date": "2027-02-20", "title": "졸업", "desc": ""}, {"date": "2027-02-20", "title": "학년말 휴업", "desc": ""}, {"date": "2027-02-20", "title": "토요휴업일", "desc": ""}, {"date": "2027-02-21", "title": "졸업", "desc": ""}, {"date": "2027-02-21", "title": "학년말 휴업", "desc": ""}, {"date": "2027-02-22", "title": "졸업", "desc": ""}, {"date": "2027-02-22", "title": "학년말 휴업", "desc": ""}, {"date": "2027-02-23", "title": "졸업", "desc": ""}, {"date": "2027-02-23", "title": "학년말 휴업", "desc": ""}, {"date": "2027-02-24", "title": "졸업", "desc": ""}, {"date": "2027-02-24", "title": "학년말 휴업", "desc": ""}, {"date": "2027-02-25", "title": "졸업", "desc": ""}, {"date": "2027-02-25", "title": "학년말 휴업", "desc": ""}, {"date": "2027-02-26", "title": "졸업", "desc": ""}, {"date": "2027-02-26", "title": "학년말 휴업", "desc": ""}, {"date": "2027-02-27", "title": "졸업", "desc": ""}, {"date": "2027-02-27", "title": "학년말 휴업", "desc": ""}, {"date": "2027-02-27", "title": "토요휴업일", "desc": ""}, {"date": "2027-02-28", "title": "졸업", "desc": ""}, {"date": "2027-02-28", "title": "학년말 휴업", "desc": ""}];
+
+    const searchInput = document.getElementById('searchInput');
+    const prevBtn = document.getElementById('prevBtn');
+    const todayBtn = document.getElementById('todayBtn');
+    const monthSelect = document.getElementById('monthSelect');
+    const monthTitle = document.getElementById('monthTitle');
+    const monthSub = document.getElementById('monthSub');
+    const calendarGrid = document.getElementById('calendarGrid');
+    const selectedDateText = document.getElementById('selectedDateText');
+    const selectedSub = document.getElementById('selectedSub');
+    const eventList = document.getElementById('eventList');
+    const monthEventCount = document.getElementById('monthEventCount');
+    const selectedCount = document.getElementById('selectedCount');
+    const allCount = document.getElementById('allCount');
+    const totalCount = document.getElementById('totalCount');
+
+    const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
+
+    const grouped = EVENTS.reduce((acc, ev) => {
+      if (!acc[ev.date]) acc[ev.date] = [];
+      acc[ev.date].push(ev);
+      return acc;
+    }, {});
+
+    const monthKeys = [...new Set(EVENTS.map(ev => ev.date.slice(0, 7)))].sort();
+    totalCount.textContent = EVENTS.length.toLocaleString();
+    allCount.textContent = EVENTS.length.toLocaleString();
+
+    monthKeys.forEach(key => {
+      const option = document.createElement('option');
+      option.value = key;
+      option.textContent = key.replace('-', '년 ') + '월';
+      monthSelect.appendChild(option);
+    });
+
+    const today = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const todayKey = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+    let currentMonth = monthKeys.includes(todayKey.slice(0, 7)) ? todayKey.slice(0, 7) : monthKeys[0];
+    let selectedDate = grouped[todayKey] ? todayKey : (Object.keys(grouped).sort()[0] || todayKey);
+    let keyword = '';
+
+    function isHoliday(event) {
+      const text = `${event.title} ${event.desc}`;
+      return /(공휴일|휴업일|휴일|대체공휴일|개교기념일|3·1절|광복절|추석|설날|한글날|크리스마스|성탄절)/.test(text);
+    }
+
+    function formatDateLabel(dateStr) {
+      const d = new Date(dateStr + 'T00:00:00');
+      return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${dayNames[d.getDay()]})`;
+    }
+
+    function filteredEventsByDate(dateStr) {
+      const list = grouped[dateStr] || [];
+      if (!keyword) return list;
+      const q = keyword.toLowerCase();
+      return list.filter(ev =>
+        ev.title.toLowerCase().includes(q) || ev.desc.toLowerCase().includes(q)
+      );
+    }
+
+    function monthEventDates(month) {
+      return Object.keys(grouped).filter(date => {
+        if (!date.startsWith(month)) return false;
+        return filteredEventsByDate(date).length > 0;
+      }).sort();
+    }
+
+    function renderSidebar() {
+      const events = filteredEventsByDate(selectedDate);
+      selectedDateText.textContent = formatDateLabel(selectedDate);
+      selectedSub.textContent = events.length ? `총 ${events.length}개의 일정이 있습니다.` : '이 날짜에는 표시할 일정이 없습니다.';
+      selectedCount.textContent = events.length.toLocaleString();
+      eventList.innerHTML = '';
+
+      if (!events.length) {
+        eventList.innerHTML = '<div class="empty">표시할 일정이 없습니다.</div>';
+        return;
+      }
+
+      events.forEach(ev => {
+        const item = document.createElement('div');
+        item.className = 'event-item';
+        item.innerHTML = `
+          <div class="title">${ev.title}</div>
+          <div class="desc">${ev.desc ? ev.desc : '상세 설명 없음'}</div>
+        `;
+        eventList.appendChild(item);
+      });
+    }
+
+    function renderCalendar() {
+      calendarGrid.innerHTML = '';
+      dayNames.forEach(name => {
+        const head = document.createElement('div');
+        head.className = 'dow';
+        head.textContent = name;
+        calendarGrid.appendChild(head);
+      });
+
+      const [year, month] = currentMonth.split('-').map(Number);
+      const firstDay = new Date(year, month - 1, 1);
+      const lastDate = new Date(year, month, 0).getDate();
+      const startWeekday = firstDay.getDay();
+      const eventDates = monthEventDates(currentMonth);
+
+      monthTitle.textContent = `${year}년 ${month}월`;
+      monthSub.textContent = `이 달에는 ${eventDates.length}일에 일정이 등록되어 있습니다.`;
+      monthEventCount.textContent = eventDates.length.toLocaleString();
+      monthSelect.value = currentMonth;
+
+      for (let i = 0; i < startWeekday; i++) {
+        const empty = document.createElement('div');
+        empty.className = 'day muted no-events';
+        calendarGrid.appendChild(empty);
+      }
+
+      for (let day = 1; day <= lastDate; day++) {
+        const dateKey = `${year}-${pad(month)}-${pad(day)}`;
+        const events = filteredEventsByDate(dateKey);
+        const allEvents = grouped[dateKey] || [];
+        const div = document.createElement('div');
+        const holiday = allEvents.some(isHoliday);
+        div.className = `day ${events.length ? '' : 'no-events'} ${dateKey === todayKey ? 'today' : ''} ${dateKey === selectedDate ? 'selected' : ''} ${holiday ? 'holiday' : ''}`;
+        div.dataset.date = dateKey;
+
+        const num = document.createElement('div');
+        num.className = 'day-num';
+        num.textContent = day;
+        div.appendChild(num);
+
+        events.slice(0, 2).forEach(ev => {
+          const pill = document.createElement('div');
+          pill.className = 'event-pill';
+          pill.textContent = ev.title;
+          div.appendChild(pill);
+        });
+
+        if (events.length > 2) {
+          const more = document.createElement('div');
+          more.className = 'more';
+          more.textContent = `+${events.length - 2}개 더`;
+          div.appendChild(more);
+        }
+
+        div.addEventListener('click', () => {
+          selectedDate = dateKey;
+          renderCalendar();
+          renderSidebar();
+        });
+
+        calendarGrid.appendChild(div);
+      }
+    }
+
+    function goMonth(offset) {
+      const index = monthKeys.indexOf(currentMonth);
+      const next = Math.min(monthKeys.length - 1, Math.max(0, index + offset));
+      currentMonth = monthKeys[next];
+      if (!selectedDate.startsWith(currentMonth)) {
+        const dates = monthEventDates(currentMonth);
+        selectedDate = dates[0] || `${currentMonth}-01`;
+      }
+      renderCalendar();
+      renderSidebar();
+    }
+
+    prevBtn.addEventListener('click', () => goMonth(-1));
+    todayBtn.addEventListener('click', () => {
+      currentMonth = monthKeys.includes(todayKey.slice(0,7)) ? todayKey.slice(0,7) : monthKeys[0];
+      selectedDate = grouped[todayKey] ? todayKey : (monthEventDates(currentMonth)[0] || `${currentMonth}-01`);
+      renderCalendar();
+      renderSidebar();
+    });
+
+    const nextBtn = document.createElement('button');
+    nextBtn.className = 'navbtn';
+    nextBtn.textContent = '→';
+    nextBtn.setAttribute('aria-label', '다음 달');
+    prevBtn.parentNode.insertBefore(nextBtn, todayBtn.nextSibling);
+    nextBtn.addEventListener('click', () => goMonth(1));
+
+    monthSelect.addEventListener('change', (e) => {
+      currentMonth = e.target.value;
+      const dates = monthEventDates(currentMonth);
+      selectedDate = dates[0] || `${currentMonth}-01`;
+      renderCalendar();
+      renderSidebar();
+    });
+
+    searchInput.addEventListener('input', (e) => {
+      keyword = e.target.value.trim();
+      const dates = monthEventDates(currentMonth);
+      if (!dates.includes(selectedDate)) {
+        selectedDate = dates[0] || `${currentMonth}-01`;
+      }
+      renderCalendar();
+      renderSidebar();
+    });
+
+    renderCalendar();
+    renderSidebar();
+  </script>
+</body>
+</html>
